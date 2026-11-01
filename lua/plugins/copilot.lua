@@ -52,6 +52,20 @@ return {
         desc = "Toggle Copilot Auto-Trigger",
       },
       {
+        "<leader>aot",
+        function()
+          local suggestion = require("copilot.suggestion")
+          suggestion.toggle_auto_trigger()
+          local is_on = vim.b.copilot_suggestion_auto_trigger
+          vim.notify(
+            "Copilot auto-suggestions: " .. (is_on and "ON" or "OFF"),
+            vim.log.levels.INFO,
+            { title = "Copilot" }
+          )
+        end,
+        desc = "Toggle Copilot Auto-Trigger",
+      },
+      {
         "<M-\\>",
         function()
           require("copilot.suggestion").next()
@@ -79,9 +93,11 @@ return {
       },
     },
     keys = {
-      { "<leader>ac", "<cmd>CopilotChatToggle<cr>", desc = "Toggle Copilot Chat" },
+      { "<leader>aoc", "<cmd>CopilotChatToggle<cr>", desc = "Toggle Copilot Chat" },
+      { "<leader>aor", "<cmd>CopilotChatReview<cr>", desc = "Review Code", mode = { "n", "v" } },
+      { "<leader>aoe", "<cmd>CopilotChatExplain<cr>", desc = "Explain Code", mode = { "n", "v" } },
+      { "<leader>aod", "<cmd>CopilotChatDocs<cr>", desc = "Generate Docs", mode = { "n", "v" } },
       { "<leader>ae", "<cmd>CopilotChatExplain<cr>", desc = "Explain Code", mode = { "n", "v" } },
-      { "<leader>ar", "<cmd>CopilotChatReview<cr>", desc = "Review Code", mode = { "n", "v" } },
       { "<leader>ad", "<cmd>CopilotChatDocs<cr>", desc = "Generate Docs", mode = { "n", "v" } },
     },
   },
