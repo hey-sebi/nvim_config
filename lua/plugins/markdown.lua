@@ -27,15 +27,15 @@ local prettier_config_files = {
 }
 
 local markdownlint_config_files = {
+  ".markdownlint-cli2.jsonc",
+  ".markdownlint-cli2.yaml",
+  ".markdownlint-cli2.cjs",
+  ".markdownlint-cli2.mjs",
   ".markdownlint.json",
   ".markdownlint.jsonc",
   ".markdownlint.yaml",
   ".markdownlint.yml",
   ".markdownlintrc",
-  ".markdownlint-cli2.jsonc",
-  ".markdownlint-cli2.yaml",
-  ".markdownlint-cli2.cjs",
-  ".markdownlint-cli2.mjs",
 }
 
 local function has_prettier_config(ctx)
@@ -45,11 +45,21 @@ local function has_prettier_config(ctx)
   return vim.fs.root(ctx.dirname, prettier_config_files) ~= nil
 end
 
-local function has_markdownlint_config(dir)
+local function find_markdownlint_config(dir)
   if not dir or dir == "" then
-    return false
+    return nil, nil
   end
-  return vim.fs.root(dir, markdownlint_config_files) ~= nil
+  local root = vim.fs.root(dir, markdownlint_config_files)
+  if not root then
+    return nil, nil
+  end
+  for _, name in ipairs(markdownlint_config_files) do
+    local path = root .. "/" .. name
+    if vim.uv.fs_stat(path) then
+      return path, root
+    end
+  end
+  return nil, root
 end
 
 local function export_markdown_to_pdf()
@@ -148,25 +158,31 @@ return {
     "mfussenegger/nvim-lint",
     opts = function(_, opts)
       local lint = require("lint")
-      local base_linter = lint.linters["markdownlint-cli2"]
-      if base_linter then
-        lint.linters["markdownlint-cli2"] = function()
-          local linter = type(base_linter) == "function" and base_linter() or vim.deepcopy(base_linter)
-          local cur_file = vim.api.nvim_buf_get_name(0)
-          local cur_dir = cur_file ~= "" and vim.fs.dirname(cur_file) or vim.uv.cwd()
-          if has_markdownlint_config(cur_dir) then
-            linter.args = { "-" }
-          else
-            linter.args = {
-              "--config",
-              vim.fn.stdpath("config") .. "/.markdownlint-cli2.jsonc",
-              "--",
-              "-",
-            }
-          end
-          return linter
+      local custom_markdownlint = function()
+        local base_linter = require("lint.linters.markdownlint-cli2")
+        local linter = type(base_linter) == "function" and base_linter() or vim.deepcopy(base_linter)
+        local cur_file = vim.api.nvim_buf_get_name(0)
+        local cur_dir = cur_file ~= "" and vim.fs.dirname(vim.fs.normalize(cur_file)) or vim.uv.cwd()
+        local config_file, root = find_markdownlint_config(cur_dir)
+
+        linter.cwd = root or cur_dir
+        if config_file then
+          linter.args = { "--config", config_file, "-" }
+        else
+          linter.args = {
+            "--config",
+            vim.fs.normalize(vim.fn.stdpath("config") .. "/.markdownlint-cli2.jsonc"),
+            "-",
+          }
         end
+        return linter
       end
+
+      lint.linters["markdownlint-cli2"] = custom_markdownlint
+      opts = opts or {}
+      opts.linters = opts.linters or {}
+      opts.linters["markdownlint-cli2"] = custom_markdownlint
+      return opts
     end,
   },
   {
