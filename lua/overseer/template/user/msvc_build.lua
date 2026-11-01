@@ -30,12 +30,28 @@ local function detect_backend()
   })
   for _, match in ipairs(bat_matches) do
     local parent = vim.fn.fnamemodify(match, ":h:t"):lower()
-    if parent == ".vscode" or parent == "scripts" or parent == "script" or fs.normalize(match) == fs.normalize(fs.joinpath(root, "build.bat")) then
-      return {
-        type = "bat",
-        path = fs.normalize(match),
-        root = root,
-      }
+    if
+      parent == ".vscode"
+      or parent == "scripts"
+      or parent == "script"
+      or fs.normalize(match) == fs.normalize(fs.joinpath(root, "build.bat"))
+    then
+      -- Verify this is the LogOS build script supporting skip-config / x64_x86
+      local lines = vim.fn.readfile(match, "", 50)
+      local is_logos = false
+      for _, line in ipairs(lines) do
+        if line:find("skip%-config", 1, true) or line:find("x64_x86", 1, true) then
+          is_logos = true
+          break
+        end
+      end
+      if is_logos then
+        return {
+          type = "bat",
+          path = fs.normalize(match),
+          root = root,
+        }
+      end
     end
   end
 

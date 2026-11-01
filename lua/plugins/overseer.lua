@@ -6,10 +6,38 @@ return {
     -- Make OverseerForm buffers easy to submit in both normal and insert mode
     vim.api.nvim_create_autocmd("FileType", {
       pattern = "OverseerForm",
-      desc = "Easy submit for Overseer parameter forms",
+      desc = "Easy submit and enum navigation for Overseer parameter forms",
       callback = function(event)
         vim.keymap.set("n", "<CR>", "<cmd>w<cr>", { buffer = event.buf, desc = "Submit form" })
         vim.keymap.set({ "n", "i" }, "<C-s>", "<cmd>w<cr>", { buffer = event.buf, desc = "Submit form" })
+
+        -- Cycle through choices on enum fields
+        local function cycle_choice(direction)
+          local ok, choices = pcall(vim.api.nvim_buf_get_var, event.buf, "overseer_choices")
+          if not ok or not choices or #choices == 0 then
+            return
+          end
+          local current_line = vim.api.nvim_get_current_line()
+          local current_idx = nil
+          for idx, choice in ipairs(choices) do
+            if choice == current_line then
+              current_idx = idx
+              break
+            end
+          end
+          local next_idx = 1
+          if current_idx then
+            next_idx = ((current_idx - 1 + direction) % #choices) + 1
+          end
+          vim.api.nvim_set_current_line(choices[next_idx])
+        end
+
+        vim.keymap.set({ "n", "i" }, "<C-n>", function()
+          cycle_choice(1)
+        end, { buffer = event.buf, desc = "Next choice" })
+        vim.keymap.set({ "n", "i" }, "<C-p>", function()
+          cycle_choice(-1)
+        end, { buffer = event.buf, desc = "Previous choice" })
       end,
     })
   end,
@@ -19,18 +47,15 @@ return {
   -- ----------------------------------------------------------------
   opts = function(_, opts)
     opts = opts or {}
-    opts.disable_template_modules = {
-      "overseer.template.vscode",
-      "^.*vscode",
-    }
+    opts.disable_template_modules = {}
     opts.templates = {
       "builtin.cargo",
       "builtin.make",
       "builtin.just",
       "builtin.npm",
       "builtin.shell",
-      "user.msvc_build",
       "user.cmake_presets",
+      "vscode",
     }
     opts.component_aliases = opts.component_aliases or {}
 
@@ -46,6 +71,7 @@ return {
     opts.component_aliases.default_vscode = {
       "default",
       "on_result_diagnostics",
+      { "on_result_diagnostics_quickfix", open = false },
       {
         "open_output",
         direction = "dock", -- bottom dock next to task list
@@ -55,6 +81,58 @@ return {
     }
 
     return opts
+  end,
+
+  config = function(_, opts)
+    require("overseer").setup(opts)
+
+    local overseer = require("overseer")
+
+    -- Hook for VS Code tasks:
+    -- 1. Prevent Trouble from opening the 50% bottom split on compilation failure
+    -- 2. Populate quickfix list silently without auto-opening a window
+    -- 3. If no problemMatcher is configured in tasks.json, fallback to on_output_quickfix using errorformat
+    overseer.add_template_hook({ module = "^vscode$" }, function(task_defn, util)
+      util.remove_component(task_defn, "on_result_diagnostics_trouble")
+
+      util.remove_component(task_defn, "on_result_diagnostics_quickfix")
+      util.add_component(task_defn, { "on_result_diagnostics_quickfix", open = false })
+
+      if not util.has_component(task_defn, "on_output_parse") then
+        util.add_component(task_defn, { "on_output_quickfix", open = false, set_diagnostics = true })
+      end
+    end)
+
+    -- Patch overseer.form.utils.open_form_win to safely close the floating window
+    -- even if task startup (e.g. open_output dock) closed or invalidated winid first.
+    local form_utils = require("overseer.form.utils")
+    local orig_open_form_win = form_utils.open_form_win
+    form_utils.open_form_win = function(bufnr, form_opts)
+      local cleanup, layout = orig_open_form_win(bufnr, form_opts)
+      local safe_cleanup = function()
+        pcall(cleanup)
+      end
+      return safe_cleanup, layout
+    end
+
+    -- Force Overseer to prompt whenever a template defines params (e.g. VS Code tasks with inputs),
+    -- even when defaults exist, pre-populating defaults in the form.
+    local template = require("overseer.template")
+    local orig_should_prompt = template._should_prompt
+    template._should_prompt = function(disallow_prompt, param_schema, params)
+      if disallow_prompt or vim.tbl_isempty(param_schema) then
+        return orig_should_prompt(disallow_prompt, param_schema, params)
+      end
+      for k, schema in pairs(param_schema) do
+        if params[k] == nil then
+          if schema.default ~= nil then
+            params[k] = vim.deepcopy(schema.default)
+          end
+          return true
+        end
+      end
+      return orig_should_prompt(disallow_prompt, param_schema, params)
+    end
   end,
 
   -- ----------------------------------------------------------------
@@ -87,7 +165,7 @@ return {
       "<leader>ob",
       function()
         local overseer = require("overseer")
-        local root = vim.fs.root(0, { "CMakePresets.json", "CMakeUserPresets.json", ".git" }) or vim.uv.cwd()
+        local root = vim.fs.root(0, { "CMakePresets.json", "CMakeUserPresets.json", ".vscode", ".git" }) or vim.uv.cwd()
         local has_cmake_presets = vim.fn.filereadable(vim.fs.joinpath(root, "CMakePresets.json")) == 1
           or vim.fn.filereadable(vim.fs.joinpath(root, "CMakeUserPresets.json")) == 1
 
@@ -137,32 +215,56 @@ return {
           return
         end
 
-        -- Legacy MSVC project (logos)
-        local last_target = vim.g.overseer_last_cmake_target or "all -j4"
-        vim.ui.input({
-          prompt = "Build target & Ninja args: ",
-          default = last_target,
-        }, function(input)
-          if not input or input:match("^%s*$") then
-            return
-          end
-          vim.g.overseer_last_cmake_target = input
-
-          -- Auto-append -j4 if user didn't specify any -j flag to protect CPU
-          local final_args = input
-          if not final_args:match("%-j%s*%d+") then
-            final_args = final_args .. " -j4"
-          end
-
-          overseer.run_task({
-            name = "MSVC: Fast Build Target (Ninja -j4)",
-            params = { extra_args = final_args },
-          }, function(task, err)
-            if err then
-              vim.notify("Overseer error: " .. tostring(err), vim.log.levels.ERROR)
+        local vscode_tasks = vim.fs.joinpath(root, ".vscode", "tasks.json")
+        if vim.fn.filereadable(vscode_tasks) == 1 then
+          require("overseer.template").list({ dir = root }, function(templates)
+            local build_tasks = {}
+            for _, t in ipairs(templates) do
+              if t.tags and vim.tbl_contains(t.tags, "BUILD") then
+                table.insert(build_tasks, t)
+              end
             end
+
+            if #build_tasks == 0 then
+              overseer.run_task({})
+              return
+            end
+
+            local choices = {}
+            for _, t in ipairs(build_tasks) do
+              table.insert(choices, t.name)
+            end
+
+            local default_choice = vim.g.overseer_last_vscode_build_task
+            if not default_choice or not vim.tbl_contains(choices, default_choice) then
+              for _, c in ipairs(choices) do
+                if c:lower():match("%sbuild$") or c:lower():match("%[cmake/c%+%+%] build$") then
+                  default_choice = c
+                  break
+                end
+              end
+              default_choice = default_choice or choices[1]
+            end
+
+            vim.ui.select(choices, {
+              prompt = "Select Build Task:",
+              default = default_choice,
+            }, function(choice)
+              if not choice then
+                return
+              end
+              vim.g.overseer_last_vscode_build_task = choice
+              overseer.run_task({ name = choice }, function(_, err)
+                if err then
+                  vim.notify("Overseer error: " .. tostring(err), vim.log.levels.ERROR)
+                end
+              end)
+            end)
           end)
-        end)
+          return
+        end
+
+        vim.notify("No CMake presets or .vscode/tasks.json found in workspace", vim.log.levels.WARN)
       end,
       desc = "Build project / target",
     },
