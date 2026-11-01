@@ -85,6 +85,46 @@ return {
         end
         return orig_notify(msg, level, opts)
       end
+
+      -- 4. Windows-safe in-place LSP log rotation (copytruncate)
+      vim.api.nvim_create_autocmd("VimEnter", {
+        desc = "Rotate lsp.log if larger than 5 MB without violating Windows file locks",
+        callback = function()
+          local log_path = vim.lsp.log.get_filename()
+          local stat = vim.uv.fs_stat(log_path)
+          local max_bytes = 5 * 1024 * 1024 -- 5 MB threshold
+          local keep_bytes = 1 * 1024 * 1024 -- Keep the last 1 MB
+
+          if stat and stat.size > max_bytes then
+            -- Read the most recent 1 MB to keep in .old
+            local rf = io.open(log_path, "r")
+            local recent_log = ""
+            if rf then
+              rf:seek("set", math.max(0, stat.size - keep_bytes))
+              -- Discard partial first line
+              rf:read("*l")
+              recent_log = rf:read("*a") or ""
+              rf:close()
+            end
+
+            -- Save to .old
+            if recent_log ~= "" then
+              local old_f = io.open(log_path .. ".old", "w")
+              if old_f then
+                old_f:write(recent_log)
+                old_f:close()
+              end
+            end
+
+            -- In-place truncate (safe for concurrent Neovim instances holding open handles)
+            local wf = io.open(log_path, "w")
+            if wf then
+              wf:write(string.format("[LOG ROTATED at %s - previous size was %.1f MB]\n", os.date("%Y-%m-%d %H:%M:%S"), stat.size / (1024 * 1024)))
+              wf:close()
+            end
+          end
+        end,
+      })
     end,
     opts = {
       servers = {
@@ -113,6 +153,8 @@ return {
             },
           },
         },
+        -- 3. oxfmt: Disable oxfmt LSP (incompatible with 32-bit Node.js environment)
+        oxfmt = { enabled = false },
       },
     },
   },
