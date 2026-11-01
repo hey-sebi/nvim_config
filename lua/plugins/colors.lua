@@ -3,7 +3,71 @@ return {
   {
     "LazyVim/LazyVim",
     opts = {
-      colorscheme = "catppuccin-macchiato",
+      colorscheme = "catppuccin-mocha",
+    },
+  },
+
+  -- Kanagawa theme configuration (lazy loaded)
+  {
+    "rebelot/kanagawa.nvim",
+    lazy = true,
+    cond = not vim.g.vscode,
+    priority = 1000,
+    opts = {
+      theme = "wave",
+      overrides = function(colors)
+        local palette = colors.palette
+        return {
+          -- In C++, macros (e.g. LOG_INFO) default to waveRed (#E46876), looking like errors.
+          -- Map them to crystalBlue (#7E9CD8) to match functions/calls as in VS Code:
+          Macro = { fg = palette.crystalBlue },
+          ["@lsp.type.macro"] = { fg = palette.crystalBlue },
+          ["@function.macro"] = { fg = palette.crystalBlue },
+          ["@constant.macro"] = { fg = palette.crystalBlue },
+
+          -- Remove the brighter gutter background band (#2A2A37) so the gutter blends seamlessly (like VS Code):
+          LineNr = { bg = "none" },
+          CursorLineNr = { bg = "none" },
+          SignColumn = { bg = "none" },
+          FoldColumn = { bg = "none" },
+
+          -- Strip the legacy gutter background (#2A2A37) from all signs:
+          DiagnosticSignError = { bg = "none" },
+          DiagnosticSignWarn = { bg = "none" },
+          DiagnosticSignInfo = { bg = "none" },
+          DiagnosticSignHint = { bg = "none" },
+          GitSignsAdd = { bg = "none" },
+          GitSignsChange = { bg = "none" },
+          GitSignsDelete = { bg = "none" },
+          MiniDiffSignAdd = { bg = "none" },
+          MiniDiffSignChange = { bg = "none" },
+          MiniDiffSignDelete = { bg = "none" },
+
+          -- Seamless floating windows & command mode popups:
+          -- (Noice links its popup borders to DiagnosticSign*, which previously injected #2A2A37 around the input field)
+          NormalFloat = { bg = "none" },
+          FloatBorder = { bg = "none" },
+          FloatTitle = { bg = "none" },
+          NoiceCmdlinePopup = { bg = "none" },
+          NoiceCmdlinePopupBorder = { bg = "none" },
+          NoiceCmdlinePopupBorderCmdline = { bg = "none" },
+          NoiceCmdlinePopupBorderSearch = { bg = "none" },
+          NoiceCmdlinePopupBorderFilter = { bg = "none" },
+          NoiceCmdlinePopupBorderHelp = { bg = "none" },
+          NoiceCmdlinePopupBorderIncRename = { bg = "none" },
+          NoiceCmdlinePopupBorderInput = { bg = "none" },
+          NoiceCmdlinePopupBorderLua = { bg = "none" },
+          NoiceCmdlinePopupTitle = { bg = "none" },
+          NoiceCmdlineIcon = { bg = "none" },
+          NoiceCmdlineIconSearch = { bg = "none" },
+          NoiceConfirm = { bg = "none" },
+          NoiceConfirmBorder = { bg = "none" },
+        }
+      end,
+      background = {
+        dark = "wave",
+        light = "lotus",
+      },
     },
   },
 
@@ -14,10 +78,10 @@ return {
     cond = not vim.g.vscode,
     priority = 1000,
     opts = {
-      flavour = "macchiato", -- latte, frappe, macchiato, mocha
+      flavour = "mocha", -- latte, frappe, macchiato, mocha
       background = {
-        light = "macchiato",
-        dark = "frappe",
+        light = "latte",
+        dark = "mocha",
       },
       transparent_background = false,
       show_end_of_buffer = false,
