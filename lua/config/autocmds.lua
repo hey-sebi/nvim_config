@@ -200,6 +200,94 @@ vim.api.nvim_create_autocmd("FileType", {
   end,
 })
 
+-- -----------------------------------------------------------------
+-- Clean up orphaned ShaDa temp files so E138 never occurs
+-- -----------------------------------------------------------------
+local function cleanup_shada_tmp()
+  local shada_dir = vim.fs.joinpath(vim.fn.stdpath("data"), "shada")
+  if vim.fn.isdirectory(shada_dir) == 1 then
+    local files = vim.fs.find(function(name)
+      return name:match("^main%.shada%.tmp%.") ~= nil
+    end, { path = shada_dir, type = "file", limit = 50 })
+
+    for _, file in ipairs(files) do
+      pcall(os.remove, file)
+    end
+  end
+end
+
+-- Run immediately during startup and hook into VimEnter
+cleanup_shada_tmp()
+vim.api.nvim_create_autocmd("VimEnter", {
+  desc = "Clean up orphaned main.shada.tmp.* files",
+  callback = cleanup_shada_tmp,
+})
+
+-- -----------------------------------------------------------------
+-- Normalize mixed line endings and prevent stray ^M characters
+-- -----------------------------------------------------------------
+local cr_group = vim.api.nvim_create_augroup("FixCarriageReturns", { clear = true })
+
+-- Automatically strip stray trailing \r on file read if opened as unix
+vim.api.nvim_create_autocmd("BufReadPost", {
+  group = cr_group,
+  desc = "Strip stray trailing ^M when file has mixed line endings",
+  pattern = "*",
+  callback = function(args)
+    if not vim.bo[args.buf].modifiable or vim.bo[args.buf].buftype ~= "" then
+      return
+    end
+
+    if vim.bo[args.buf].fileformat == "unix" then
+      local lines = vim.api.nvim_buf_get_lines(args.buf, 0, -1, false)
+      local has_cr = false
+      for _, line in ipairs(lines) do
+        if line:byte(-1) == 13 then
+          has_cr = true
+          break
+        end
+      end
+
+      if has_cr then
+        local cleaned = {}
+        for i, line in ipairs(lines) do
+          cleaned[i] = line:gsub("\r$", "")
+        end
+        vim.api.nvim_buf_set_lines(args.buf, 0, -1, false, cleaned)
+        vim.bo[args.buf].modified = false
+      end
+    end
+  end,
+})
+
+-- Automatically clean trailing \r before saving unix files
+vim.api.nvim_create_autocmd("BufWritePre", {
+  group = cr_group,
+  desc = "Remove trailing carriage returns before writing unix files",
+  pattern = "*",
+  callback = function(args)
+    if vim.bo[args.buf].fileformat == "unix" and vim.bo[args.buf].buftype == "" then
+      local view = vim.fn.winsaveview()
+      vim.cmd([[silent! keepjumps keeppatterns %s/\r$//e]])
+      vim.fn.winrestview(view)
+    end
+  end,
+})
+
+-- Convenient commands for manual normalization on demand
+vim.api.nvim_create_user_command("Dos2Unix", function()
+  local view = vim.fn.winsaveview()
+  vim.cmd([[silent! keepjumps keeppatterns %s/\r$//e]])
+  vim.bo.fileformat = "unix"
+  vim.fn.winrestview(view)
+  vim.notify("Converted buffer to unix line endings (stripped ^M)", vim.log.levels.INFO)
+end, { desc = "Strip trailing carriage returns (^M) and set fileformat=unix" })
+
+vim.api.nvim_create_user_command("Unix2Dos", function()
+  vim.bo.fileformat = "dos"
+  vim.notify("Set buffer fileformat to dos (CRLF)", vim.log.levels.INFO)
+end, { desc = "Set buffer fileformat to dos" })
+
 
 
 
