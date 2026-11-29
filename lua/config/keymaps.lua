@@ -278,6 +278,22 @@ if not vim.g.vscode then
 end
 
 -- ---------------------------------------------------------------------------
+--  TUICR Code Review
+-- ---------------------------------------------------------------------------
+if not vim.g.vscode then
+  local tuicr = require("utils.tuicr")
+  tuicr.setup()
+
+  vim.keymap.set("n", "<leader>gr", function()
+    tuicr.review_branch()
+  end, { desc = "Git Review (Branch vs Target)" })
+
+  vim.keymap.set("n", "<leader>gR", function()
+    tuicr.review_worktree()
+  end, { desc = "Git Review (Worktree / Uncommitted)" })
+end
+
+-- ---------------------------------------------------------------------------
 --  Load VSCode keymaps if relevant
 -- ---------------------------------------------------------------------------
 if vim.g.vscode then

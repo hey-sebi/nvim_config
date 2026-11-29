@@ -27,4 +27,13 @@ Test invocation:
 nvim --headless -l tests/test_markdown_checkbox.lua
 ```
 
+## tuicr.lua
+
+Test invocation:
+
+```bash
+nvim --headless -l tests/test_tuicr.lua
+```
+
+
 
