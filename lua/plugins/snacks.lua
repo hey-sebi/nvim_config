@@ -37,6 +37,23 @@ return {
         mode = "n",
         desc = "Terminal: toggle main",
       },
+      {
+        "<leader>tv",
+        function()
+          local Snacks = require("snacks")
+          local root = vim.fs.root(0, { ".git", "package.json", "Cargo.toml" }) or vim.uv.cwd()
+          Snacks.terminal.toggle(nil, {
+            id = "vterm",
+            cwd = root,
+            win = {
+              position = "right",
+              width = 0.4,
+            },
+          })
+        end,
+        mode = "n",
+        desc = "Terminal: toggle vertical split",
+      },
     },
   },
 }

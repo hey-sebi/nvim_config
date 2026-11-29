@@ -44,10 +44,8 @@ local function toggle_ai_terminal(cmd, term_id)
     id = term_id,
     cwd = root,
     win = {
-      style = "terminal",
-      width = 0.85,
-      height = 0.85,
-      border = "rounded",
+      position = "right",
+      width = 0.4,
     },
   })
 end
