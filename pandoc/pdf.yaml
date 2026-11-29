@@ -1,0 +1,12 @@
+from: markdown+gfm_auto_identifiers
+pdf-engine: typst
+columns: 1000 # keeps table columns auto-sized instead of fixed %
+variables:
+  papersize: a4
+  margin:
+    x: 2cm
+    y: 2.5cm
+  fontsize: 10pt
+  lang: en # enables hyphenation
+include-in-header:
+  - ${.}/pdf.typ # ${.} = directory of this defaults file

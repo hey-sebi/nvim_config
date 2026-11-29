@@ -1,0 +1,46 @@
+{
+  "Typst Landscape Table": {
+    "prefix": ["tbllandscape", "tablelandscape", "landscape"],
+    "body": [
+      "```{=typst}",
+      "#set page(flipped: true)",
+      "```",
+      "",
+      "$0",
+      "",
+      "```{=typst}",
+      "#set page(flipped: false)",
+      "```"
+    ],
+    "description": "Wrap table in Typst landscape orientation"
+  },
+  "Typst Compact Table Styling": {
+    "prefix": ["tblcompact", "tablestyle", "tblstyle"],
+    "body": [
+      "```{=typst}",
+      "#show figure.where(kind: table): set text(size: ${1:8.5pt})",
+      "#set table(inset: (x: ${2:3pt}, y: ${3:3.5pt}))",
+      "```"
+    ],
+    "description": "Typst styling: 8.5pt font size and compact cell padding for wide tables"
+  },
+  "Typst Wide Table Template": {
+    "prefix": ["tblwide", "tablewide"],
+    "body": [
+      "```{=typst}",
+      "#set page(flipped: true)",
+      "#show figure.where(kind: table): set text(size: ${1:8.5pt})",
+      "#set table(inset: (x: ${2:3pt}, y: ${3:3.5pt}))",
+      "```",
+      "",
+      "| ${3:Col 1} | ${4:Col 2} | ${5:Col 3} | ${6:Col 4} | ${7:Col 5} | ${8:Col 6} |",
+      "|:---|:---|:---|:---|:---|:---|",
+      "| ${9:Val 1} | ${10:Val 2} | ${11:Val 3} | ${12:Val 4} | ${13:Val 5} | ${14:Val 6} |",
+      "",
+      "```{=typst}",
+      "#set page(flipped: false)",
+      "```"
+    ],
+    "description": "Full wide table template with landscape orientation and compact styling"
+  }
+}

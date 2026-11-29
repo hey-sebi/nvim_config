@@ -102,6 +102,7 @@ vim.api.nvim_create_autocmd("FileType", {
     vim.opt_local.formatoptions:append("t") -- auto-wrap text using textwidth
 
     local mc = require("utils.markdown_checkbox")
+    local mt = require("utils.markdown_table")
 
     -- <leader>cb: Create checkbox entry (- [ ])
     vim.keymap.set({ "n", "v" }, "<leader>cb", mc.create_checkbox, {
@@ -113,6 +114,16 @@ vim.api.nvim_create_autocmd("FileType", {
     vim.keymap.set({ "n", "v" }, "<leader>cx", mc.toggle_checkbox, {
       buffer = event.buf,
       desc = "Markdown: Toggle checkbox",
+    })
+
+    -- <leader>ct / <leader>cT: Table actions (Typst landscape/styling)
+    vim.keymap.set({ "n", "x" }, "<leader>ct", mt.table_action, {
+      buffer = event.buf,
+      desc = "Markdown: Table helper (Landscape/Typst)",
+    })
+    vim.keymap.set({ "n", "x" }, "<leader>cT", mt.table_action, {
+      buffer = event.buf,
+      desc = "Markdown: Table helper (Landscape/Typst)",
     })
   end,
 })

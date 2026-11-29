@@ -106,7 +106,17 @@ local function export_markdown_to_pdf()
 
   vim.notify("Compiling " .. pdf_name .. "...", vim.log.levels.INFO, { title = "Markdown Export" })
 
-  local cmd = { "pandoc", file, "-o", pdf_file, "--pdf-engine=typst" }
+  local defaults = vim.fs.normalize(vim.fn.stdpath("config") .. "/pandoc/pdf.yaml")
+  local cmd = { "pandoc", file, "-o", pdf_file }
+
+  if vim.uv.fs_stat(defaults) then
+    table.insert(cmd, "--defaults")
+    table.insert(cmd, defaults)
+  else
+    table.insert(cmd, "--pdf-engine=typst")
+    table.insert(cmd, "--columns=1000")
+  end
+
   if vim.fn.has("win32") == 1 and vim.fn.executable("mermaid-filter.cmd") == 1 then
     table.insert(cmd, "-F")
     table.insert(cmd, "mermaid-filter.cmd")
@@ -115,7 +125,8 @@ local function export_markdown_to_pdf()
     table.insert(cmd, "mermaid-filter")
   end
 
-  vim.system(cmd, { text = true }, function(obj)
+  local file_dir = vim.fs.dirname(vim.fs.normalize(file))
+  vim.system(cmd, { text = true, cwd = file_dir }, function(obj)
     vim.schedule(function()
       if obj.code == 0 then
         vim.notify("Successfully exported: " .. pdf_name, vim.log.levels.INFO, { title = "Markdown Export" })
@@ -131,6 +142,11 @@ end
 vim.api.nvim_create_user_command("MarkdownHealth", function()
   vim.cmd("checkhealth utils")
 end, { desc = "Check Markdown and PDF Export tool dependencies" })
+
+-- User command for table helper actions (Typst landscape/styling)
+vim.api.nvim_create_user_command("MarkdownTable", function()
+  require("utils.markdown_table").table_action()
+end, { desc = "Markdown Table Helper (Landscape/Typst)" })
 
 return {
   {
@@ -193,6 +209,24 @@ return {
         export_markdown_to_pdf,
         ft = "markdown",
         desc = "Markdown Export PDF (Pandoc + Typst)",
+      },
+      {
+        "<leader>cT",
+        function()
+          require("utils.markdown_table").table_action()
+        end,
+        mode = { "n", "x" },
+        ft = "markdown",
+        desc = "Markdown Table Helper (Landscape/Typst)",
+      },
+      {
+        "<leader>ct",
+        function()
+          require("utils.markdown_table").table_action()
+        end,
+        mode = { "n", "x" },
+        ft = "markdown",
+        desc = "Markdown Table Helper (Landscape/Typst)",
       },
     },
   },
