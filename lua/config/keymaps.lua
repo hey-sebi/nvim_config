@@ -294,6 +294,53 @@ if not vim.g.vscode then
 end
 
 -- ---------------------------------------------------------------------------
+--  Diffview Dual-Tab Code Review
+-- ---------------------------------------------------------------------------
+if not vim.g.vscode then
+  local review = require("utils.review")
+  review.setup()
+
+  vim.keymap.set("n", "<leader>rvs", function()
+    review.start()
+  end, { desc = "Review Start (Diffview Range Picker)" })
+
+  vim.keymap.set("n", "<leader>rvt", function()
+    review.toggle_view()
+  end, { desc = "Review Toggle (Range Diff <-> Commit History)" })
+
+  vim.keymap.set("n", "<leader>rvq", function()
+    review.close()
+  end, { desc = "Review Close" })
+
+  vim.keymap.set("n", "<leader>rvn", function()
+    review.add_or_edit_note()
+  end, { desc = "Review Note (Add / Edit at line)" })
+
+  vim.keymap.set("x", "<leader>rvn", function()
+    local l1 = vim.fn.line("v")
+    local l2 = vim.fn.line(".")
+    vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("<Esc>", true, false, true), "nx", false)
+    review.add_or_edit_note(l1, l2)
+  end, { desc = "Review Note (Add / Edit for selection)" })
+
+  vim.keymap.set("n", "<leader>rvd", function()
+    review.delete_note_at_cursor()
+  end, { desc = "Review Note Delete (at line)" })
+
+  vim.keymap.set("n", "<leader>rvl", function()
+    review.list_notes()
+  end, { desc = "Review Notes List (Picker / Quickfix)" })
+
+  vim.keymap.set("n", "<leader>rve", function()
+    review.export_markdown()
+  end, { desc = "Review Notes Export (Markdown to Clipboard)" })
+
+  vim.keymap.set("n", "<leader>rvX", function()
+    review.clear_notes()
+  end, { desc = "Review Notes Clear" })
+end
+
+-- ---------------------------------------------------------------------------
 --  Load VSCode keymaps if relevant
 -- ---------------------------------------------------------------------------
 if vim.g.vscode then

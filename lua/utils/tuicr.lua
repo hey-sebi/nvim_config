@@ -3,6 +3,8 @@
 --- Integration for `tuicr` (TUI Code Review) in Neovim.
 --- Provides floating terminal reviews for branches, commits, and worktree changes,
 --- and exports review comments to machine-readable JSON (.review-comments.json) and Quickfix.
+local git_helpers = require("utils.git_helpers")
+
 local M = {}
 
 --- State tracker for the active floating review session
@@ -143,12 +145,7 @@ end
 --- Finds the Git repository root for the current buffer or working directory.
 ---@return string|nil root Absolute path to git root, or nil if not in a repository.
 function M.get_git_root()
-  local root = vim.fs.root(0, { ".git" }) or vim.fs.root((vim.uv or vim.loop).cwd(), { ".git" })
-  if not root then
-    vim.notify("Not in a git repository", vim.log.levels.WARN, { title = "TUICR Review" })
-    return nil
-  end
-  return vim.fs.normalize(root)
+  return git_helpers.get_git_root("TUICR Review")
 end
 
 --- Resolves a branch name or revision to a valid git reference.
@@ -157,90 +154,28 @@ end
 ---@param ref_name string
 ---@return string? resolved_ref
 function M.resolve_ref(git_root, ref_name)
-  ref_name = vim.trim(ref_name)
-  if ref_name == "" then
-    return nil
-  end
-
-  -- If it's already an explicit range with .. or ..., resolve both endpoints
-  if ref_name:find("%.%.%.") then
-    local a, b = ref_name:match("^(.-)%.%.%.(.*)$")
-    local ra = M.resolve_ref(git_root, a) or a
-    local rb = (b == "" or b == "HEAD") and "HEAD" or (M.resolve_ref(git_root, b) or b)
-    return ra .. "..." .. rb
-  elseif ref_name:find("%.%.") then
-    local a, b = ref_name:match("^(.-)%.%.(.*)$")
-    local ra = M.resolve_ref(git_root, a) or a
-    local rb = (b == "" or b == "HEAD") and "HEAD" or (M.resolve_ref(git_root, b) or b)
-    return ra .. ".." .. rb
-  end
-
-  -- 1. Check if exact ref is valid locally
-  vim.fn.system({ "git", "-C", git_root, "rev-parse", "--verify", ref_name })
-  if vim.v.shell_error == 0 then
-    return ref_name
-  end
-
-  -- 2. Check if origin/<ref_name> is valid
-  vim.fn.system({ "git", "-C", git_root, "rev-parse", "--verify", "origin/" .. ref_name })
-  if vim.v.shell_error == 0 then
-    return "origin/" .. ref_name
-  end
-
-  return nil
+  return git_helpers.resolve_ref(git_root, ref_name)
 end
 
 --- Discovers the likely default branch (e.g. main, master, develop, or origin/HEAD).
 ---@param git_root string
 ---@return string default_branch
 function M.get_default_branch(git_root)
-  -- 1. Try symbolic ref for origin/HEAD
-  local ref = vim.fn.systemlist({ "git", "-C", git_root, "symbolic-ref", "--short", "refs/remotes/origin/HEAD" })[1]
-  if vim.v.shell_error == 0 and ref and ref ~= "" then
-    local branch = ref:gsub("^origin/", "")
-    if branch ~= "" then
-      return branch
-    end
-  end
-
-  -- 2. Check candidate branches in common order of likelihood
-  for _, candidate in ipairs({ "main", "master", "develop", "dev" }) do
-    vim.fn.system({ "git", "-C", git_root, "rev-parse", "--verify", candidate })
-    if vim.v.shell_error == 0 then
-      return candidate
-    end
-    vim.fn.system({ "git", "-C", git_root, "rev-parse", "--verify", "origin/" .. candidate })
-    if vim.v.shell_error == 0 then
-      return candidate
-    end
-  end
-
-  return "main"
+  return git_helpers.get_default_branch(git_root)
 end
 
 --- Returns the name of the currently checked out branch.
 ---@param git_root string
 ---@return string
 function M.get_current_branch(git_root)
-  local branch = vim.fn.systemlist({ "git", "-C", git_root, "branch", "--show-current" })[1]
-  return branch or ""
+  return git_helpers.get_current_branch(git_root)
 end
 
 --- Returns a list of git branches (local and remote) for completion.
 ---@param git_root string
 ---@return string[]
 function M.get_branches(git_root)
-  local branches = {}
-  local out = vim.fn.systemlist({ "git", "-C", git_root, "branch", "-a", "--format=%(refname:short)" })
-  if vim.v.shell_error == 0 then
-    for _, b in ipairs(out) do
-      b = vim.trim(b)
-      if b ~= "" and not b:find("^origin/HEAD") and not b:find("%*") then
-        table.insert(branches, b)
-      end
-    end
-  end
-  return branches
+  return git_helpers.get_branches(git_root)
 end
 
 --- Queries tuicr for saved review comments, writes them to .review-comments.json,
